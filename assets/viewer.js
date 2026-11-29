@@ -10,7 +10,7 @@
   const tagA = $(".v-tag.a"), tagB = $(".v-tag.b"), tagD = $(".v-tag.d");
   const srcTitle = $(".v-src b"), srcText = $(".v-src span");
   const timeWrap = $(".v-time"), slider = timeWrap.querySelector("input"), playBtn = timeWrap.querySelector("button"), timeOut = timeWrap.querySelector("output");
-  const pip = $(".v-pip"), pipVideo = pip ? pip.querySelector("video") : null, pipCap = pip ? pip.querySelector("figcaption") : null;      /* a video of the scene, in step with the timeline */
+  const pip = $(".v-pip"), pipVideo = pip ? pip.querySelector("video") : null, pipCap = pip ? pip.querySelector("figcaption") : null, pipImg = pip ? pip.querySelector("img") : null;      /* the scene's input: a video in step with the timeline, or a photo */
   const codeDetails = document.getElementById("scene-code"), codeName = codeDetails.querySelector("summary span"), codeWhat = codeDetails.querySelector("summary i"), codePre = codeDetails.querySelector("pre");
   const sceneBtns = [...root.querySelectorAll("[data-scene]")], modeBtns = [...root.querySelectorAll("[data-mode]")];
   const cbPath = $("#v-path"), cbCeil = $("#v-ceil"), cbSpin = $("#v-spin");
@@ -157,14 +157,18 @@
     srcTitle.textContent = s.source; srcText.textContent = s.note;
     if (pipVideo) {
       pipVideo.pause();
-      if (s.video) { pip.hidden = false; pip.style.setProperty("--par", s.video_ar || "4 / 3"); pipVideo.src = s.video; pipVideo.load(); if (pipCap) pipCap.textContent = s.video_label || "Input video"; }
-      else { pip.hidden = true; pipVideo.removeAttribute("src"); }
+      pip.hidden = !(s.video || s.image); pip.style.setProperty("--par", s.video_ar || "4 / 3");
+      pipVideo.hidden = !s.video; if (pipImg) pipImg.hidden = !s.image;
+      if (s.video) pipVideo.src = s.video; else pipVideo.removeAttribute("src");
+      pipVideo.load();
+      if (pipImg) { if (s.image) pipImg.src = s.image; else pipImg.removeAttribute("src"); }
+      if (pipCap) pipCap.textContent = s.video_label || (s.image ? "Input image" : "Input video");
     }
     codeName.textContent = s.code_name; if (codeWhat) codeWhat.textContent = s.code_what || "the program behind this scene"; codePre.innerHTML = hl(s.code);
     cbPath.parentElement.hidden = !(camGlyphs.length || marker); if (cbPath.nextSibling) cbPath.nextSibling.textContent = camGlyphs.length ? "Cameras" : "Camera path";
     cbCeil.parentElement.hidden = !ceilings.length;
     showCameras();
-    if (pip && s.video) {                                   /* keep the video off a camera's drawing: move it to the other corner if one starts under it */
+    if (pip && (s.video || s.image)) {                      /* keep it off a camera's drawing: move it to the other corner if one starts under it */
       camera.updateMatrixWorld(); camera.updateProjectionMatrix();
       const W = stage.clientWidth, H = stage.clientHeight, pw = Math.max(128, Math.min(270, W * 0.27)) + 60, ph = pw * 0.8 + 30;
       const at = camGlyphs.map(g => { const q = g.at.clone().project(camera); return [(q.x * 0.5 + 0.5) * W, (-q.y * 0.5 + 0.5) * H]; });
@@ -207,9 +211,11 @@
     const pos = new T.Vector3(...c.pos), dir = new T.Vector3(...c.dir).normalize();
     const depth = Math.max(controls.minDistance * 1.05, Math.min(controls.maxDistance * 0.98, center.clone().sub(pos).dot(dir)));
     const target = pos.clone().addScaledVector(dir, depth);
+    const shape = stage.clientWidth / Math.max(1, stage.clientHeight);      /* a picture narrower than the camera's frame opens up until the whole frame fits */
+    const fov = shape >= c.aspect ? c.fov : 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * c.aspect / shape) * 180 / Math.PI;
     controls.autoRotate = false; cbSpin.checked = false;
-    if (calm) { controls.target.copy(target); camera.position.copy(pos); camera.fov = c.fov; camera.updateProjectionMatrix(); return; }
-    fly = {u: 0, t0: controls.target.clone(), t1: target, p0: camera.position.clone(), p1: pos, f0: camera.fov, f1: c.fov};
+    if (calm) { controls.target.copy(target); camera.position.copy(pos); camera.fov = fov; camera.updateProjectionMatrix(); return; }
+    fly = {u: 0, t0: controls.target.clone(), t1: target, p0: camera.position.clone(), p1: pos, f0: camera.fov, f1: fov};
   }
 
   /* hide the outer walls (and what hangs on them) that stand between the camera and the room */
@@ -248,9 +254,10 @@
     if (selA) writeConsole();
     if (pipVideo && info.video && !fromVideo && pipVideo.readyState >= 1) {          /* scrubbing: the video follows, a few seeks a second */
       const now = performance.now();
-      if (Math.abs(pipVideo.currentTime - vsec) > 0.12 && now - lastSeek > 110) {
+      const want = Math.max(0, Math.min(vsec, (pipVideo.duration || vsec + 1) - 0.05));      /* a video shorter than the timeline holds its last frame */
+      if (Math.abs(pipVideo.currentTime - want) > 0.12 && now - lastSeek > 110) {
         lastSeek = now;
-        try { pipVideo.currentTime = Math.max(0, Math.min(vsec, (pipVideo.duration || vsec + 1) - 0.05)); } catch (e) {}
+        try { pipVideo.currentTime = want; } catch (e) {}
       }
     }
   }
@@ -260,8 +267,9 @@
     if (on && frame >= info.meta.frames) setFrame(1);
     clock = frame;
     if (!pipVideo || !info.video) return;
-    if (on) {
-      try { pipVideo.currentTime = (frame - 1) / vfps; } catch (e) {}
+    const at = (frame - 1) / vfps;
+    if (on && at < (pipVideo.duration || Infinity) - 0.06) {
+      try { pipVideo.currentTime = at; } catch (e) {}
       pipVideo.playbackRate = rate();
       const p = pipVideo.play(); if (p && p.catch) p.catch(() => {});
     } else pipVideo.pause();
@@ -553,9 +561,9 @@
     if (!onScreen || !model) { lastTick = t; return; }
     const dt = Math.min(0.1, (t - lastTick) / 1000); lastTick = t;
     if (playing) {                                          /* the input video sets the pace when it is playing; a timer otherwise */
-      const live = !!(pipVideo && info.video && !pipVideo.paused && pipVideo.readyState >= 2);
+      const live = !!(pipVideo && info.video && !pipVideo.paused && !pipVideo.ended && pipVideo.readyState >= 2);      /* once the video has ended, the timer carries on */
       clock = live ? 1 + pipVideo.currentTime * vfps : clock + dt * vfps * rate();
-      if (clock >= info.meta.frames || (live && pipVideo.ended)) { setFrame(info.meta.frames, true); setPlaying(false); } else setFrame(clock, live);
+      if (clock >= info.meta.frames) { setFrame(info.meta.frames, true); setPlaying(false); } else setFrame(clock, live);
     }
     if (fly) {
       fly.u = Math.min(1, fly.u + dt / 0.65); const k = fly.u * fly.u * (3 - 2 * fly.u);

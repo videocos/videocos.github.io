@@ -107,7 +107,7 @@
       <li><b><span class="key">Drag</span>Look around</b>Drag to turn the scene. Click it once, then scroll to zoom; right-drag to pan.</li>
       <li><b><span class="key">Click</span>Inspect an object</b>Click any object to read its record: category, position and size, as a reasoning agent reads them. Double-click to fly to it.</li>
       <li><b><span class="key">Ask</span>Ask the state</b>Pick a question: the agent’s tool calls run on the scene, light up the objects they touch and submit an answer. Or Measure two objects yourself.</li>
-      <li><b><span class="key">Move ✦</span>Write to it</b>Switch to Move and drag any object across the floor: you are editing the program’s state, the way a write task does. Play replays the timeline with its video.</li>
+      <li><b><span class="key">Move ✦</span>Write to it</b>Switch to Move and drag any object across the floor: you are editing the program’s state, the way a write task does. Play replays the timeline, with the input video where there is one.</li>
     </ul>
     <div class="viewer" id="viewer" data-first="apartment">
       <div class="tabs scenes" role="group" aria-label="Scene">
@@ -122,10 +122,10 @@
           <button type="button" data-scene="nvs2" aria-pressed="false">Shoes and leaves</button></span>
         <span class="tgroup"><span class="tg w">Write · planning</span>
           <button type="button" data-scene="gcp1" aria-pressed="false">Remote, marker, stand</button>
-          <button type="button" data-scene="gcp2" aria-pressed="false">Controller, watch, ring</button></span>
+          <button type="button" data-scene="gcp2" aria-pressed="false">Stack the blocks</button></span>
         <span class="tgroup"><span class="tg w">Write · prediction</span>
           <button type="button" data-scene="fp1" aria-pressed="false">Ball hits duck</button>
-          <button type="button" data-scene="fp2" aria-pressed="false">Ball in a crate</button></span>
+          <button type="button" data-scene="fp2" aria-pressed="false">Roll behind</button></span>
       </div>
       <div class="v-main">
         <div class="v-stage">
@@ -133,7 +133,7 @@
           <div class="v-status" role="status" aria-live="polite"></div>
           <div class="v-tag a"></div><div class="v-tag b"></div><div class="v-tag d"></div>
           <div class="v-hint"></div>
-          <figure class="v-pip" hidden><video muted playsinline preload="metadata" aria-label="A video of this scene, in step with the timeline"></video><figcaption>Input video</figcaption></figure>
+          <figure class="v-pip" hidden><video muted playsinline preload="metadata" aria-label="The input video of this scene, in step with the timeline"></video><img alt="The input image of this scene" hidden><figcaption>Input video</figcaption></figure>
         </div>
         <div class="v-time">
           <button type="button" aria-label="Play the timeline"></button>

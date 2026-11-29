@@ -155,7 +155,8 @@ section.band { background: var(--band); }
 .v-pip { position: absolute; right: 12px; top: 12px; width: clamp(128px, 27%, 270px); margin: 0; border-radius: 12px; overflow: hidden; background: #000; border: 2px solid #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); }
 .v-pip[hidden] { display: none; }
 .v-pip.left { right: auto; left: 12px; }
-.v-pip video { width: 100%; height: auto; aspect-ratio: var(--par, 4 / 3); object-fit: cover; }
+.v-pip video, .v-pip img { width: 100%; height: auto; aspect-ratio: var(--par, 4 / 3); object-fit: cover; }
+.v-pip video[hidden], .v-pip img[hidden] { display: none; }
 .v-pip figcaption { position: absolute; left: 7px; top: 7px; padding: 4px 8px; border-radius: 6px; font: 600 12px/1.2 var(--font); color: #0A0F1E; background: rgba(255, 255, 255, .9); }
 .v-time { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .v-time button { all: unset; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--btn); color: var(--btn-ink); }
