@@ -182,7 +182,7 @@
     const K = (window.VCOS_SCENES || {}).kitchen;
     const codifyLines = K ? K.code.split("\n").filter(l => /^(A\.|cream|def env|# )/.test(l)).slice(0, 7).join("\n") : "A.add_floor(...)";
     const DATA = [
-      {file: "scene.py · written by the codification agent", code: `# evidence: depth, camera poses, tracks, 3D boxes\nimport codify.assets as A\nev = A.load_evidence()\n${codifyLines}\n# ... execute in Blender, render, compare, repair`, out: "✓ executed in Blender · 111 objects · render checked against the frames"},
+      {file: "scene.blend · built by the codification agent", code: `# evidence: depth, camera poses, tracks, 3D boxes\nimport codify.assets as A\nev = A.load_evidence()\n${codifyLines}\n# ... execute in Blender, render, compare, repair`, out: "✓ executed in Blender → scene.blend · 111 objects · render checked against the frames"},
       {file: "query.py · the reasoning agent reads", code: `# Q: how far is the chair from the table?\ninspect_entities(["chair", "table"])\nd = measure_pair("chair", "table")\nsubmit_answer(d)            # 1.5 m`, out: "→ answer submitted: 1.5 m · the agent never sees a frame"},
       {file: "generate.py · the reasoning agent writes", code: `# Goal: put the mug on the shelf\nmug = bpy.data.objects["mug"]\nset_pose(mug, shelf_top, frame=48)\nsimulate(frames=120)\nsubmit_update()             # render video`, out: "→ state updated · Blender renders the new video ▸"}
     ];

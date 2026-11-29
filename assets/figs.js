@@ -22,7 +22,7 @@
   (function taskMap() {
     const root = $("#taskmap");
     if (!root) return;
-    const R = V.READ.reasoners["Gemini-3.8 Flash"];
+    const R = V.READ.reasoners["Gemini 3.8 Flash"];
     const T = [
       {ab: "EQ", fam: "read", name: "Entity querying", op: "𝓔", comp: ["E"], det: "count distinct objects across frames", src: "VSI-Bench-Debiased", n: 251, go: "#res-read", kpi: V.sgn(R.ours[0] - R.video[0]), kpiL: "pts, Gemini code vs. video"},
       {ab: "GQ", fam: "read", name: "Geometric querying", op: "g<sub>t</sub>", comp: ["g"], det: "object/room size and absolute/relative distance", src: "VSI-Bench-Debiased", n: 1297, go: "#res-read", kpi: V.sgn(R.ours[1] - R.video[1]), kpiL: "pts, Gemini code vs. video"},
@@ -104,7 +104,7 @@
           <div class="f1-ph"><b>(b) Executable world state <em>ours</em></b><span class="f1-tags good">✓ Explicit · Factorized · Persistent</span></div>
           <div class="f1-exec">
             <div class="f1-codify">Video<br>codification</div>
-            <div class="f1-blend"><svg viewBox="0 0 48 48"><path d="M24 4l18 10v20L24 44 6 34V14z"/><path d="M6 14l18 10 18-10M24 24v20"/></svg><span>scene.blender</span></div>
+            <div class="f1-blend"><svg viewBox="0 0 48 48"><path d="M24 4l18 10v20L24 44 6 34V14z"/><path d="M6 14l18 10 18-10M24 24v20"/></svg><span>scene.blend</span></div>
             <div class="f1-files">
               <button type="button" class="f1-file read" data-f="q"><b>query.py</b><code>measure_pair("chair", "table")</code><span class="f1-o">→ Answer</span></button>
               <button type="button" class="f1-file write" data-f="g"><b>generate.py</b><code>set_pose(mug, shelf_top, frame=48)</code><span class="f1-o">→ Video</span></button>
@@ -125,7 +125,7 @@
     const Rc = h("div", "f1-right vizcard", root);
     const rh = h("div", "viz-head", Rc);
     html("h3", "f1-title", rh, "When does it help or hurt?");
-    const reasoner = "Gemini-3.8 Flash";                 /* one backbone, as in the paper's figure */
+    const reasoner = "Gemini 3.8 Flash";                 /* one backbone, as in the paper's figure */
     html("span", "f1-backbone", rh, "Backbone: <b>Gemini 3.8</b>");
     const box = h("div", "viz-chart", Rc), svg = svgEl("svg", {role: "img", "aria-label": "Radar: performance with an executable state relative to the same model without one"}, box);
     const lg = h("div", "viz-legend", Rc);
@@ -223,7 +223,7 @@
           <svg class="f3-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="f3-orb" r="7" cx="100" cy="22"/></svg>
           <button type="button" class="f3-step s1" data-s="0"><span class="n">1</span><b>Look at evidence</b><small>Read frames, crops &amp; records; resolve duplicate or false tracks</small></button>
           <button type="button" class="f3-step s2" data-s="1"><span class="n">2</span><b>Write code</b><small>Edit geometry, pose &amp; materials</small></button>
-          <button type="button" class="f3-step s3" data-s="2"><span class="n">3</span><b>Execute</b><small>in a sandboxed Blender</small></button>
+          <button type="button" class="f3-step s3" data-s="2"><span class="n">3</span><b>Execute</b><small>in a sandboxed Blender → scene.blend</small></button>
           <button type="button" class="f3-step s4" data-s="3"><span class="n">4</span><b>Check &amp; render</b><small>source vs. rendered</small></button>
           <div class="f3-center"><b class="f3-iter">iteration 0</b><span class="f3-say">coding agent</span></div>
         </div>
@@ -361,7 +361,7 @@
         <section class="vizcard f7-hm"><div class="viz-head"><h3 class="f1-title">What predicts a right answer?</h3><div class="f7-hmctl"></div></div><div class="viz-chart"><svg role="img" aria-label="Spearman correlation between scene metrics and question accuracy"></svg></div><p class="viz-note">Spearman correlation between a scene’s metrics and QA accuracy, across the 3 codified scenes of each room. Boxed: the state metric that matches the question. Click a column to see how much error that question tolerates →</p></section>
         <section class="vizcard f7-db"><div class="viz-head"><h3 class="f1-title">How much error can code tolerate?</h3></div><div class="f7-dbctl"></div><div class="viz-chart"><svg role="img" aria-label="Accuracy with code and with video, by the error of the scene on the queried value"></svg></div><div class="viz-legend"></div><p class="viz-note f7-dbnote"></p></section>
         <section class="vizcard f7-k"><div class="viz-head"><h3 class="f1-title">Errors compound</h3></div><div class="viz-chart"><svg role="img" aria-label="Appearance-order accuracy against the number of objects in the question"></svg></div><div class="viz-legend"></div><p class="viz-note">Appearance-order accuracy against the number of objects a question orders. Values read off the paper’s plot (±0.3).</p></section>
-        <section class="vizcard f7-p"><div class="viz-head"><h3 class="f1-title">Raw perception isn’t enough</h3></div><div class="viz-chart"><svg role="img" aria-label="Gemini accuracy given the video, raw perception outputs, or the codified scene"></svg></div><div class="viz-legend"></div><p class="viz-note">Gemini-3.8 Flash given the video, the raw perception outputs, or the codified scene. Perception trails video when raw and leads once codified.</p></section>
+        <section class="vizcard f7-p"><div class="viz-head"><h3 class="f1-title">Raw perception isn’t enough</h3></div><div class="viz-chart"><svg role="img" aria-label="Gemini accuracy given the video, raw perception outputs, or the codified scene"></svg></div><div class="viz-legend"></div><p class="viz-note">Gemini 3.8 Flash given the video, the raw perception outputs, or the codified scene. Perception trails video when raw and leads once codified.</p></section>
       </div>`;
     const pf = $(".paper-f7"); if (pf) paperBtn(pf, "assets/paper/fig7_analysis.png", "Paper figure");
 
@@ -534,7 +534,7 @@
         const grow = !calm && !pSec._seen;
         tw(p, {h: grow ? y(0) : y(v)}, (nd, q) => nd.setAttribute("d", vbar(bx, bw, y(0), q.h)), 0);
         if (grow) pSec._bars = (pSec._bars || []).concat([[p, y(v), bx, bw, y(0)]]);
-        hoverable(p, () => ({title: `Gemini-3.8 Flash · ${t}`, rows: PERC.s.map(q => ({color: css(q.color), value: q.v[i].toFixed(1), label: q.label}))}));
+        hoverable(p, () => ({title: `Gemini 3.8 Flash · ${t}`, rows: PERC.s.map(q => ({color: css(q.color), value: q.v[i].toFixed(1), label: q.label}))}));
         if (j === 2) svgEl("text", {x: bx + bw / 2, y: y(v) - 6, "text-anchor": "middle", class: "f7-pl"}, pSvg).textContent = v.toFixed(1);
       }));
       legendOf($(".viz-legend", pSec), PERC.s.map(s => ({label: s.label, color: css(s.color)})));

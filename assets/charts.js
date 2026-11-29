@@ -10,9 +10,9 @@
   const READ = {
     tasks: ["Entity", "Geometry", "Viewpoint", "History", "Average"],
     reasoners: {
-      "Qwen3.8-27B":      {video: [51.7, 56.1, 59.0, 74.5, 58.6], bvb: [58.1, 52.1, 64.8, 64.4, 57.4], ours: [54.1, 56.1, 60.2, 62.0, 57.6]},
+      "Qwen3.8-27B":      {video: [51.7, 56.1, 59.0, 74.5, 58.6], bvb: [58.1, 52.1, 64.1, 64.4, 57.4], ours: [54.1, 56.1, 60.2, 62.0, 57.6]},
       "GPT-5.6 Luna":     {video: [49.4, 50.3, 40.6, 68.6, 50.0], bvb: [59.0, 53.9, 68.9, 63.8, 59.5], ours: [54.0, 58.1, 62.5, 64.5, 59.6]},
-      "Gemini-3.8 Flash": {video: [59.6, 60.2, 63.2, 77.7, 63.1], bvb: [58.5, 56.0, 79.3, 69.2, 63.8], ours: [53.7, 61.1, 80.7, 64.5, 65.5]}
+      "Gemini 3.8 Flash": {video: [59.6, 60.2, 63.2, 77.7, 63.1], bvb: [58.5, 56.0, 79.3, 69.2, 63.8], ours: [53.7, 61.1, 80.7, 64.5, 65.5]}
     },
     series: [
       {key: "video", label: "Video input", color: "--s-video"},
@@ -241,7 +241,7 @@
 
   /* ---------------- chart 1: reads (Table 2) ---------------- */
   function readChart(root) {
-    let reasoner = "Gemini-3.8 Flash", mode = "score";
+    let reasoner = "Gemini 3.8 Flash", mode = "score";
     const c = card(root, {paper: "assets/paper/tab2_read.png", paperAlt: "Table 2 of the paper",
       note: "VSI-Bench-Debiased. Δ is the change in accuracy from giving the same reasoner the codified scene instead of the video.",
       draw: d => draw(d), table: el => readTable(el)});
@@ -570,7 +570,7 @@
 
   /* ---------------- chart 5: where the state helps and hurts (summary) ---------------- */
   function helpChart(root) {
-    let reasoner = "Gemini-3.8 Flash";
+    let reasoner = "Gemini 3.8 Flash";
     const items = () => helpItems(reasoner);
     const c = card(root, {
       note: "The ten axes of Figure 1: relative change from giving the same model an executable state (for novel views, against the best diffusion model at a 42° shift). Bars past ±60% are clipped; hover for the raw numbers, click a bar to jump to its results.",

@@ -75,17 +75,17 @@
           <path class="edge e-codify on" d="M172 80 H262"/><path class="edge e-read on" d="M452 70 C 492 70, 492 40, 532 40"/><path class="edge e-write on" d="M452 90 C 492 90, 492 120, 532 120"/>
           <text class="elab" x="217" y="68" text-anchor="middle">codify</text><text class="elab" x="492" y="30" text-anchor="middle">read</text><text class="elab" x="492" y="142" text-anchor="middle">write</text>
           <g class="node n-video"><rect x="14" y="50" width="158" height="60" rx="13"/><path class="ico" d="M32 69h22v22H32zM54 76l9-5v18l-9-5"/><text x="120" y="85" text-anchor="middle">Raw video</text></g>
-          <g class="node n-state"><rect x="262" y="38" width="190" height="84" rx="15"/><path class="ico" style="stroke:var(--brand)" d="M282 68l14-8 14 8v16l-14 8-14-8zM282 68l14 8 14-8M296 76v16"/><text x="380" y="75" text-anchor="middle">scene.py</text><text x="380" y="95" text-anchor="middle" style="font-weight:500;font-size:12px">executable state</text></g>
+          <g class="node n-state"><rect x="262" y="38" width="190" height="84" rx="15"/><path class="ico" style="stroke:var(--brand)" d="M282 68l14-8 14 8v16l-14 8-14-8zM282 68l14 8 14-8M296 76v16"/><text x="380" y="75" text-anchor="middle">scene.blend</text><text x="380" y="95" text-anchor="middle" style="font-weight:500;font-size:12px">executable state</text></g>
           <g class="node n-answer"><rect x="532" y="14" width="154" height="52" rx="13"/><text x="609" y="45" text-anchor="middle">Answer</text></g>
           <g class="node n-render"><rect x="532" y="94" width="154" height="52" rx="13"/><text x="609" y="125" text-anchor="middle">New video</text></g>
         </svg>
-        <div class="pipe-code"><div class="cb"><i></i><i></i><i></i><span class="fname">scene.py</span></div><pre class="mono"></pre><div class="pipe-out"></div></div>
+        <div class="pipe-code"><div class="cb"><i></i><i></i><i></i><span class="fname">scene.blend</span></div><pre class="mono"></pre><div class="pipe-out"></div></div>
       </div>
     </div>
     <div class="xfig rv">
       <span class="eyebrow">Figure 1 · interactive</span>
       <div id="fig1x"></div>
-      <p class="figcap">Left: unlike models with implicit, entangled latents, VideoCoS codifies a video once into an executable program, an explicit, factorized and persistent state that an agent queries to answer questions, or edits and simulates to render new videos. Right: performance relative to the same base model without an executable state.</p>
+      <p class="figcap">Left: unlike models with implicit, entangled latents, VideoCoS codifies a video once into an executable program (<span class="mono">scene.blend</span>), an explicit, factorized and persistent state that a reasoning agent queries (<span class="mono">query.py</span>) to answer questions, or edits and simulates (<span class="mono">generate.py</span>) to render new videos. Right: performance across the read and write axes, relative to the same base model without an executable state.</p>
     </div>
     <div class="xfig rv">
       <span class="eyebrow">Figure 3 · interactive</span>
@@ -101,21 +101,31 @@
     <div class="head rv">
       <p class="eyebrow">Interactive</p>
       <h2>Open a world state</h2>
-      <p class="lead">Each scene below is an executable world state, exported from its Blender file. Four things to try:</p>
+      <p class="lead">Each scene below is an executable world state, exported from its <span class="mono">scene.blend</span>: five rooms codified for reading, and six states after a write (a new camera, a planned motion, a simulated future). Four things to try:</p>
     </div>
     <ul class="howto">
       <li><b><span class="key">Drag</span>Look around</b>Drag to turn the scene. Click it once, then scroll to zoom; right-drag to pan.</li>
       <li><b><span class="key">Click</span>Inspect an object</b>Click any object to read its record: category, position and size, as a reasoning agent reads them. Double-click to fly to it.</li>
       <li><b><span class="key">Ask</span>Ask the state</b>Pick a question: the agent’s tool calls run on the scene, light up the objects they touch and submit an answer. Or Measure two objects yourself.</li>
-      <li><b><span class="key">Move ✦</span>Write to it</b>Switch to Move and drag any object across the floor: you are editing the program’s state, the way a write task does. Play replays the input video.</li>
+      <li><b><span class="key">Move ✦</span>Write to it</b>Switch to Move and drag any object across the floor: you are editing the program’s state, the way a write task does. Play replays the timeline with its video.</li>
     </ul>
     <div class="viewer" id="viewer" data-first="apartment">
-      <div class="tabs" role="group" aria-label="Scene">
-        <button type="button" data-scene="apartment" aria-pressed="true">Film scene</button>
-        <button type="button" data-scene="kitchen" aria-pressed="false">Kitchen</button>
-        <button type="button" data-scene="bedroom" aria-pressed="false">Bedroom</button>
-        <button type="button" data-scene="classroom" aria-pressed="false">Classroom</button>
-        <button type="button" data-scene="bathroom" aria-pressed="false">Bathroom</button>
+      <div class="tabs scenes" role="group" aria-label="Scene">
+        <span class="tgroup"><span class="tg">Read · rooms</span>
+          <button type="button" data-scene="apartment" aria-pressed="true">Film scene</button>
+          <button type="button" data-scene="kitchen" aria-pressed="false">Kitchen</button>
+          <button type="button" data-scene="bedroom" aria-pressed="false">Bedroom</button>
+          <button type="button" data-scene="classroom" aria-pressed="false">Classroom</button>
+          <button type="button" data-scene="bathroom" aria-pressed="false">Bathroom</button></span>
+        <span class="tgroup"><span class="tg w">Write · novel view</span>
+          <button type="button" data-scene="nvs1" aria-pressed="false">Boxes and toys</button>
+          <button type="button" data-scene="nvs2" aria-pressed="false">Shoes and leaves</button></span>
+        <span class="tgroup"><span class="tg w">Write · planning</span>
+          <button type="button" data-scene="gcp1" aria-pressed="false">Remote, marker, stand</button>
+          <button type="button" data-scene="gcp2" aria-pressed="false">Controller, watch, ring</button></span>
+        <span class="tgroup"><span class="tg w">Write · prediction</span>
+          <button type="button" data-scene="fp1" aria-pressed="false">Ball hits duck</button>
+          <button type="button" data-scene="fp2" aria-pressed="false">Ball in a crate</button></span>
       </div>
       <div class="v-main">
         <div class="v-stage">
@@ -123,7 +133,7 @@
           <div class="v-status" role="status" aria-live="polite"></div>
           <div class="v-tag a"></div><div class="v-tag b"></div><div class="v-tag d"></div>
           <div class="v-hint"></div>
-          <figure class="v-pip" hidden><video muted playsinline preload="metadata" aria-label="The input video of this scene"></video><figcaption>Input video</figcaption></figure>
+          <figure class="v-pip" hidden><video muted playsinline preload="metadata" aria-label="A video of this scene, in step with the timeline"></video><figcaption>Input video</figcaption></figure>
         </div>
         <div class="v-time">
           <button type="button" aria-label="Play the timeline"></button>
@@ -132,7 +142,7 @@
         </div>
       </div>
       <div class="v-panel">
-        <div class="v-src"><b>Aria Digital Twin, sequence 131</b><span>Loads when this section scrolls into view.</span></div>
+        <div class="v-src"><code class="v-file">scene.blend</code><b>Aria Digital Twin, sequence 131</b><span>Loads when this section scrolls into view.</span></div>
         <div class="seg" role="group" aria-label="Tool">
           <button type="button" data-mode="inspect" aria-pressed="true">Inspect</button>
           <button type="button" data-mode="measure" aria-pressed="false">Measure</button>
@@ -149,6 +159,7 @@
           <label><input type="checkbox" id="v-spin" checked>Turn slowly</label>
         </div>
         <div class="links" style="margin:0">
+          <span class="v-views"></span>
           <button type="button" class="btn small" data-view="reset">Reset view</button>
           <button type="button" class="btn small" data-view="top">Top</button>
           <button type="button" class="btn small" data-view="in" aria-label="Zoom in">+</button>
@@ -158,10 +169,10 @@
       </div>
     </div>
     <details class="code" id="scene-code">
-      <summary><span>scene.py</span>the program behind this scene</summary>
+      <summary><span>scene.blend</span><i>the program behind this scene</i></summary>
       <pre class="mono"></pre>
     </details>
-    <p class="note" style="margin-top:16px;max-width:96ch">The kitchen, bedroom, classroom and bathroom were codified by VideoCoS from raw video (rooms of VSI-Bench); their meshes are thinned for the web. The console values are computed in your browser from each object’s world-space bounds, the quantity the harness tools <span class="mono">inspect_entities</span> and <span class="mono">measure_pair(metric="center")</span> report: metres, Blender axes, Z up. Outer walls between you and the room are hidden.</p>
+    <p class="note" style="margin-top:16px;max-width:96ch">The kitchen, bedroom, classroom and bathroom were codified by VideoCoS from raw video (rooms of VSI-Bench); their meshes are thinned for the web. The novel-view, planning and prediction scenes are the states the reasoning agent submitted for those Kubric-4D, Ego2Act and Physics-IQ cases, with the motion sampled at every frame and procedural materials baked to textures. The console values are computed in your browser from each object’s world-space bounds, the quantity the harness tools <span class="mono">inspect_entities</span> and <span class="mono">measure_pair(metric="center")</span> report: metres, Blender axes, Z up. Outer walls between you and the room are hidden.</p>
   </div>
 </section>
 
@@ -188,7 +199,7 @@
         <div class="tabs" role="group" aria-label="Room"></div>
         <div class="mosaic" style="--cols:4;--rows:1;--ar:1536/288"><video preload="none"></video><div class="labels"><div><span class="tag ref">Raw video</span></div><div><span class="tag">BVB · GPT-6 Astra</span></div><div><span class="tag">BVB · GPT-6.1 Terra</span></div><div><span class="tag ours">VideoCoS</span></div></div></div>
         <p class="cap"><b></b><span></span></p>
-        <script type="application/json">[{"t": "Kitchen", "f": "vsi_45663164", "k": "Kitchen.", "x": " ARKitScenes, 110 s. On this room's 8 questions Gemini-3.8 Flash scores 95.0 from the VideoCoS scene and 81.3 from each BVB scene."}, {"t": "Classroom", "f": "vsi_21d970d8de", "k": "Classroom.", "x": " ScanNet++, 152 s. On this room's 17 questions Gemini-3.8 Flash scores 94.1 from the VideoCoS scene and 88.2 and 71.2 from the BVB scenes (Astra, Terra)."}, {"t": "Bedroom", "f": "vsi_c49a8c6cff", "k": "Bedroom.", "x": " ScanNet++, 89 s. On this room's 18 questions Gemini-3.8 Flash scores 75.6 from the VideoCoS scene and 64.4 from each BVB scene."}, {"t": "Lounge", "f": "vsi_scene0593_00", "k": "Lounge.", "x": " ScanNet, 96 s. On this room's 25 questions Gemini-3.8 Flash scores 58.0 from the VideoCoS scene and 37.2 and 46.0 from the BVB scenes (Astra, Terra)."}, {"t": "Bathroom", "f": "vsi_scene0693_00", "k": "Bathroom.", "x": " ScanNet, 72 s. On this room's 14 questions Gemini-3.8 Flash scores 87.1 from the VideoCoS scene and 51.4 and 66.4 from the BVB scenes (Astra, Terra)."}]</script>
+        <script type="application/json">[{"t": "Kitchen", "f": "vsi_45663164", "k": "Kitchen.", "x": " ARKitScenes, 110 s. On this room's 8 questions Gemini 3.8 Flash scores 95.0 from the VideoCoS scene and 81.3 from each BVB scene."}, {"t": "Classroom", "f": "vsi_21d970d8de", "k": "Classroom.", "x": " ScanNet++, 152 s. On this room's 17 questions Gemini 3.8 Flash scores 94.1 from the VideoCoS scene and 88.2 and 71.2 from the BVB scenes (Astra, Terra)."}, {"t": "Bedroom", "f": "vsi_c49a8c6cff", "k": "Bedroom.", "x": " ScanNet++, 89 s. On this room's 18 questions Gemini 3.8 Flash scores 75.6 from the VideoCoS scene and 64.4 from each BVB scene."}, {"t": "Lounge", "f": "vsi_scene0593_00", "k": "Lounge.", "x": " ScanNet, 96 s. On this room's 25 questions Gemini 3.8 Flash scores 58.0 from the VideoCoS scene and 37.2 and 46.0 from the BVB scenes (Astra, Terra)."}, {"t": "Bathroom", "f": "vsi_scene0693_00", "k": "Bathroom.", "x": " ScanNet, 72 s. On this room's 14 questions Gemini 3.8 Flash scores 87.1 from the VideoCoS scene and 51.4 and 66.4 from the BVB scenes (Astra, Terra)."}]</script>
       </div>
       <p class="note">Clips run at twice real time. These five rooms were chosen among those where the VideoCoS scene answers more questions. BVB’s scenes often look cleaner; VideoCoS follows the camera pose and the object layout of the video more closely.</p>
     </div>
@@ -257,7 +268,7 @@
         <div class="txt">
           <span class="chip write">Write · future prediction</span>
           <h3><em>Simulate</em> forward from the last observed frame</h3>
-          <p>Physics-IQ. The agent sets up rigid-body physics in the codified scene and simulates the next five seconds. <b>Its rigid trajectory error (11.1) is close to Cosmos3</b> (10.3 and 10.5) and well below MiniMax-H3 (16.9); on non-rigid motion and on the Physics-IQ score it trails. Re-rendering the plan with MiniMax-H3 lifts that model’s Physics-IQ score from 38.6 to 51.9.</p>
+          <p>Physics-IQ. The agent sets up rigid-body physics in the codified scene and simulates the next five seconds. <b>Its rigid trajectory error (11.1) is close to Cosmos3-Super and Cosmos3-Nano</b> (10.3 and 10.5) and well below MiniMax-H3 (16.9); on non-rigid motion and on the Physics-IQ score it trails. Re-rendering the plan with MiniMax-H3 lifts that model’s Physics-IQ score from 38.6 to 51.9.</p>
         </div>
         <div data-viz="fp" class="rv"></div>
       </div>
@@ -293,14 +304,14 @@
       </article>
       <article class="fbox care glow tilt rv d2">
         <p class="fnum">Finding 3</p>
-        <p class="fstate">Our executable state improves over raw perception input, and <b>the gain tracks the accuracy of the queried attributes</b> rather than visual similarity, with error tolerance varying across question types.</p>
+        <p class="fstate">Executable states <b>outperform raw perception inputs</b>. Effective reasoning does not always require precise scene reconstruction: view-related reasoning can benefit from approximate geometry, while counting and temporal ordering are much more sensitive to errors.</p>
         <a class="go" href="#res-read">Reads from codified scenes</a>
       </article>
     </div>
     <div class="xfig rv">
       <span class="eyebrow">Figure 7 · interactive · analysis of reads from executable states</span>
       <div id="fig7x"></div>
-      <p class="figcap">State errors compound across the estimates an answer combines; state accuracy, not visual similarity, predicts question accuracy; code input tolerates moderate error.</p>
+      <p class="figcap">Errors compound across the estimates an answer combines; executable states outperform raw perception inputs; the accuracy of the queried attribute, not visual similarity, tracks question accuracy; and tolerance to state error varies across tasks.</p>
       <div class="figrow paper-f7"></div>
     </div>
   </div>
@@ -341,6 +352,12 @@
 <script defer src="assets/models/bedroom.meta.js"></script>
 <script defer src="assets/models/classroom.meta.js"></script>
 <script defer src="assets/models/bathroom.meta.js"></script>
+<script defer src="assets/models/nvs1.meta.js"></script>
+<script defer src="assets/models/nvs2.meta.js"></script>
+<script defer src="assets/models/gcp1.meta.js"></script>
+<script defer src="assets/models/gcp2.meta.js"></script>
+<script defer src="assets/models/fp1.meta.js"></script>
+<script defer src="assets/models/fp2.meta.js"></script>
 <script defer src="assets/site.js"></script>
 <script defer src="assets/viewer.js"></script>
 <script defer src="assets/charts.js"></script>
