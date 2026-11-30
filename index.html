@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400..600&family=Google+Sans+Flex:opsz,wdth,wght@6..144,25..151,1..1000&display=swap">
 <link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/fx.css">
-<link rel="stylesheet" href="assets/story.css">
+<link rel="stylesheet" href="assets/fx.css?v=3">
+<link rel="stylesheet" href="assets/story.css?v=3">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
   <div class="wrap">
     <a class="mark wordmark" href="#top">Video<b>CoS</b></a>
     <nav aria-label="Sections">
-      <a href="#idea">Idea</a><a href="#findings">Findings</a><a href="#method">Method</a><a href="#explore">Explore</a><a href="#f1">1 · Helps</a><a href="#f2">2 · Falls short</a><a href="#f3">3 · What matters</a><a href="#hybrid">Hybrid</a><a href="#results">All results</a><a href="#cite">Cite</a>
+      <a href="#idea">Idea</a><a href="#findings">Findings</a><a href="#method">Method</a><a href="#explore">Explore</a><a href="#f1">1 · Helps</a><a href="#f2">2 · Falls short</a><a href="#f3">3 · What matters</a><a href="#cost">Cost</a><a href="#hybrid">Hybrid</a><a href="#results">All results</a><a href="#cite">Cite</a>
     </nav>
     <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false"><svg class="sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   </div>
@@ -407,7 +407,30 @@
   </div>
 </section>
 
-<section class="finding" id="hybrid">
+<section class="finding" id="cost">
+  <div class="wrap">
+    <div class="head rv">
+      <p class="eyebrow">Cost</p>
+      <h2>A state is built once and <em class="t-state">reused for every query</em></h2>
+      <p class="lead">Codifying a scene costs $1.52 in API usage, once. After that, each query is answered from the same state for $0.033, compared with $0.180 for SpatialClaw, a video agent that starts again from the video for every question. With the same reasoner, answers from the state are also more accurate than direct video inference, which remains the cheapest at $0.011 per query.</p>
+    </div>
+    <div class="ev2">
+      <article class="ev rv">
+        <span class="chip state">Cost · Figure 8</span>
+        <p><b>From the 11th query to the same scene, building and reusing a state costs less than SpatialClaw.</b> For 18 to 48 queries per scene, the projected cost is 36 to 65% of SpatialClaw’s.</p>
+        <div data-viz="cost"></div>
+      </article>
+      <article class="ev rv d1">
+        <span class="chip read">Accuracy · same reasoner</span>
+        <p><b>Reading the state is more accurate than direct video inference</b> (65.5 against 63.1), and within 1.1 points of SpatialClaw on the cost-comparison questions (65.3 against 66.4).</p>
+        <div data-viz="costacc"></div>
+      </article>
+    </div>
+    <p class="note">These are API charges for read queries. Building a scene also takes 2.17 GPU hours of perception, and SpatialClaw up to 1.2 GPU minutes per question, so a lower API cost does not establish a lower end-to-end cost. The same state also supports edits and re-rendering, which this comparison does not measure.</p>
+  </div>
+</section>
+
+<section class="band finding" id="hybrid">
   <div class="wrap">
     <div class="head rv">
       <h2>Toward <em class="t-state">hybrid</em> world models</h2>
@@ -456,7 +479,7 @@
   </div>
 </section>
 
-<section class="band" id="results">
+<section id="results">
   <div class="wrap">
     <div class="head rv">
       <p class="eyebrow">All results</p>
@@ -573,7 +596,7 @@
 <script defer src="assets/models/fp2.meta.js"></script>
 <script defer src="assets/site.js"></script>
 <script defer src="assets/viewer.js"></script>
-<script defer src="assets/charts.js?v=2"></script>
+<script defer src="assets/charts.js?v=3"></script>
 <script defer src="assets/figs.js?v=2"></script>
 <script defer src="assets/fx.js?v=2"></script>
 </body>

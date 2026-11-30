@@ -736,7 +736,189 @@
     document.addEventListener("vcos:theme", () => draw(false));
   }
 
-  window.VCOS_VIZ = {svgEl, h, lin, tw, setAttrs, vbar, hbar, spread, showTip, hideTip, hoverable, card, seg, legendOf, sortable, css, sgn, calm, goTo, READ, NVS, GCP, FP, helpItems};
-  const make = {read: readChart, nvs: nvsChart, gcp: gcpChart, fp: fpChart, help: helpChart, rank: rankChart, readtask: readTaskChart};
+  /* ---------------- cost of state reuse (Section 4.5, Figure 8 and Table 15) ---------------- */
+  /* Per scene: an API build cost, then an API cost for every query. Averages over three VSI-Bench-Debiased scenes
+     (90 questions), Gemini 3.8 Flash answering. The accuracies are the paper's: Table 2 and Section 4.5. */
+  const COST = {
+    range: [18, 48],                      /* queries per scene of the three measured scenes: the shaded band of Figure 8 */
+    series: [
+      {key: "claw", label: "SpatialClaw", color: "--write-fill", build: 0, per: 0.180, calls: 13.5, tin: 660.8, tout: 14.5, gpuh: null, gpum: "≤ 1.2"},
+      {key: "ours", label: "VideoCoS", color: "--brand", ours: true, build: 1.52, per: 0.033, calls: 5.4, tin: 45.9, tout: 2.5, gpuh: 2.17, gpum: "0"},
+      {key: "video", label: "Direct video", short: "Video", color: "--s-video", dash: true, build: 0, per: 0.011, calls: 1, tin: 8.0, tout: 1.3, gpuh: null, gpum: "0"}
+    ],
+    sets: [
+      {label: "Full reading evaluation", short: "Full evaluation", sub: "2,362 questions", subShort: "2,362 questions", acc: {video: 63.1, ours: 65.5}},
+      {label: "Cost-comparison questions", short: "Cost comparison", sub: "3 scenes · 90 questions", subShort: "90 questions", acc: {claw: 66.4, ours: 65.3}}
+    ]
+  };
+  const costOf = k => COST.series.find(s => s.key === k);
+  const costAt = (s, n) => s.build + s.per * n;
+  const usd = v => "$" + v.toFixed(2);
+  const rate = s => `${s.build ? usd(s.build) + " build + " : ""}$${s.per.toFixed(3)} a query`;
+
+  /* Figure 8: cumulative API cost against the number of queries to the same scene, with a query slider */
+  function costChart(root) {
+    const S = COST.series, ours = costOf("ours"), claw = costOf("claw"), NMAX = 50;
+    const even = ours.build / (claw.per - ours.per);                      /* 10.34 queries */
+    let N = 30, g, sc;
+    const c = card(root, {paper: "assets/paper/fig8_cost.png", paperAlt: "Figure 8 of the paper",
+      note: "Projected from the average build and per-query API costs measured on three scenes and 90 questions, with Gemini 3.8 Flash answering. The shaded band marks 18 to 48 queries per scene, the range of those three scenes.",
+      draw: () => draw(), table: el => table(el)});
+    h("h3", "f1-title", c.ctrl, "Cumulative API cost");
+    const lab = h("label", "viz-range"); c.chart.insertBefore(lab, c.svg);
+    h("span", null, lab, "Queries to the same scene");
+    const rng = h("input", null, lab); rng.type = "range"; rng.min = 1; rng.max = NMAX; rng.step = 1; rng.value = N;
+    const out = h("output", null, lab, String(N));
+    const read = h("p", "viz-read"); read.setAttribute("aria-live", "polite"); c.chart.insertBefore(read, c.svg);
+    rng.addEventListener("input", () => { N = +rng.value; mark(); });
+    const lines = new Map();
+    function draw() {
+      const W = c.chart.clientWidth || 560, wide = W >= 470, H = wide ? 316 : 296, m = {l: 40, r: wide ? 96 : 14, t: 24, b: 44};
+      const svg = c.svg;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+      svg.setAttribute("aria-label", "Cumulative API cost against the number of queries to the same scene, for SpatialClaw, VideoCoS and direct video");
+      if (!g) {
+        g = {band: svgEl("g", null, svg), axis: svgEl("g", {class: "axis"}, svg), lines: svgEl("g", null, svg), note: svgEl("g", {class: "elabels"}, svg),
+          hair: svgEl("line", {class: "hair on"}, svg), dots: svgEl("g", null, svg), vals: svgEl("g", {class: "cvals"}, svg), hit: svgEl("rect", {fill: "transparent"}, svg)};
+        const pick = e => {
+          const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * svg.viewBox.baseVal.width / r.width;
+          const n = Math.max(1, Math.min(NMAX, Math.round(sc.xi(px))));
+          if (n !== N) { N = n; rng.value = n; mark(); }
+        };
+        g.hit.addEventListener("pointermove", pick); g.hit.addEventListener("pointerdown", pick);
+      }
+      g.band.textContent = ""; g.axis.textContent = ""; g.note.textContent = "";
+      const x = lin(0, NMAX, m.l, W - m.r), y = lin(0, 9, H - m.b, m.t);
+      sc = {x, y, xi: lin(m.l, W - m.r, 0, NMAX), H, m};
+      svgEl("rect", {x: x(COST.range[0]), y: m.t, width: x(COST.range[1]) - x(COST.range[0]), height: H - m.b - m.t, class: "cband"}, g.band);
+      svgEl("text", {x: (x(COST.range[0]) + x(COST.range[1])) / 2, y: m.t - 7, "text-anchor": "middle", class: "cband-t"}, g.band).textContent = `${COST.range[0]}–${COST.range[1]} queries per scene`;
+      [0, 2, 4, 6, 8].forEach(t => {
+        svgEl("line", {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? "grid" : "zero"}, g.axis);
+        svgEl("text", {x: m.l - 8, y: y(t) + 4, "text-anchor": "end"}, g.axis).textContent = "$" + t;
+      });
+      [0, 10, 20, 30, 40, 50].forEach(t => { svgEl("text", {x: x(t), y: H - m.b + 18, "text-anchor": "middle"}, g.axis).textContent = t; });
+      svgEl("text", {x: (m.l + W - m.r) / 2, y: H - 5, "text-anchor": "middle", class: "axt"}, g.axis).textContent = "queries to the same scene";
+      const ends = [];
+      S.forEach(s => {
+        let p = lines.get(s.key);
+        if (!p) { p = svgEl("path", {class: "sline" + (s.ours ? " ours" : "") + (s.dash ? " dash" : "")}, g.lines); lines.set(s.key, p); }
+        p.style.stroke = css(s.color);
+        p.setAttribute("d", `M${x(0)},${y(costAt(s, 0))}L${x(NMAX)},${y(costAt(s, NMAX))}`);
+        ends.push({s, y: y(costAt(s, NMAX))});
+      });
+      if (wide) {
+        spread(ends, 16, m.t + 4, H - m.b - 4);
+        ends.forEach(e => { svgEl("text", {x: W - m.r + 10, y: e.y + 4, class: e.s.ours ? "strong" : ""}, g.note).textContent = e.s.label; });
+      }
+      /* where reuse has paid for the build */
+      const bx = x(even), by = y(costAt(ours, even)), ty = y(5.7);
+      svgEl("line", {x1: bx, x2: bx, y1: by - 8, y2: ty + 23, class: "cleader"}, g.note);
+      svgEl("circle", {cx: bx, cy: by, r: 6, class: "cring"}, g.note);
+      svgEl("text", {x: bx, y: ty, "text-anchor": "middle", class: "callout"}, g.note).textContent = "cheaper from";
+      svgEl("text", {x: bx, y: ty + 16, "text-anchor": "middle", class: "callout"}, g.note).textContent = `the ${Math.ceil(even)}th query`;
+      setAttrs(g.hit, {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b});
+      setAttrs(g.hair, {y1: m.t, y2: H - m.b});
+      legendOf(c.legend, S.map(s => ({label: `${s.label} · ${rate(s)}`, color: css(s.color), line: !s.dash, dash: s.dash})));
+      mark();
+    }
+    /* the chosen number of queries: a hairline, one dot and one value per method, and the sentence above the chart */
+    function mark() {
+      if (!sc) return;
+      const {x, y, H, m} = sc, hx = x(N);
+      out.textContent = N; rng.setAttribute("aria-valuetext", `${N} queries`);
+      setAttrs(g.hair, {x1: hx, x2: hx});
+      g.dots.textContent = ""; g.vals.textContent = "";
+      const left = hx - m.l > 58;
+      const labs = S.map(s => ({s, v: costAt(s, N), y: y(costAt(s, N)) - (left || !s.ours ? 9 : 17)}));
+      S.forEach(s => { const d = svgEl("circle", {cx: hx, cy: y(costAt(s, N)), r: s.ours ? 5.5 : 4.5, class: "sdot"}, g.dots); d.style.fill = css(s.color); });
+      spread(labs, 15, m.t + 8, H - m.b - 6);
+      labs.forEach(l => { svgEl("text", {x: hx + (left ? -9 : 9), y: l.y + 4, "text-anchor": left ? "end" : "start", class: l.s.ours ? "strong" : ""}, g.vals).textContent = usd(l.v); });
+      const a = costAt(ours, N), b = costAt(claw, N);
+      read.textContent = "";
+      h("b", null, read, `${N} ${N === 1 ? "query" : "queries"}`);
+      read.appendChild(document.createTextNode(a < b
+        ? ` to one scene: VideoCoS costs ${Math.round(100 * a / b)}% of SpatialClaw (${usd(a)} against ${usd(b)}).`
+        : ` to one scene: SpatialClaw is still cheaper (${usd(b)} against ${usd(a)} for VideoCoS).`));
+    }
+    draw();
+    new ResizeObserver(() => { if (c.view === "chart") draw(); }).observe(c.chart);
+    document.addEventListener("vcos:theme", () => draw());
+    function table(el) {
+      const f = d => v => v.toFixed(d);
+      const rows = [costOf("video"), claw, ours].map(s => ({name: s.key === "video" ? "Gemini 3.8 Flash (video)" : "+ " + s.label, ours: s.ours, s}));
+      sortable(el, [
+        {key: "n", label: "Method", get: r => r.name},
+        {key: "p", label: "API $ / query", num: true, up: false, get: r => r.s.per, fmt: f(3)},
+        {key: "b", label: "Build API $", num: true, up: false, get: r => r.s.build || null, fmt: f(2)},
+        {key: "c", label: "Calls / query", num: true, up: false, get: r => r.s.calls, fmt: v => Number.isInteger(v) ? String(v) : v.toFixed(1)},
+        {key: "i", label: "Input tok. (K)", num: true, up: false, get: r => r.s.tin, fmt: f(1)},
+        {key: "o", label: "Output tok. (K)", num: true, up: false, get: r => r.s.tout, fmt: f(1)},
+        {key: "g", label: "Build GPU h", num: true, up: false, get: r => r.s.gpuh, fmt: f(2)},
+        {key: "m", label: "GPU min / query", get: r => r.s.gpum}
+      ], rows, {nobest: true, foot: "Table 15 of the paper: build cost per scene and cost per question, averaged over three VSI-Bench-Debiased scenes (90 questions) with Gemini 3.8 Flash answering. API charges and GPU time are reported separately."});
+    }
+  }
+
+  /* the accuracy that goes with each cost: the same reasoner on the video, through SpatialClaw, and on the VideoCoS scene */
+  function costAccChart(root) {
+    const c = card(root, {
+      note: "Gemini 3.8 Flash answers in every bar. SpatialClaw was measured with it on three scenes (90 questions), so the two are compared on those; the full evaluation is VSI-Bench-Debiased.",
+      draw: () => draw(), table: el => table(el)});
+    h("h3", "f1-title", c.ctrl, "Accuracy, and the API cost of one query");
+    let g; const marks = new Map();
+    function draw() {
+      const W = c.chart.clientWidth || 520, wide = W >= 470, H = wide ? 384 : 320, m = {l: 36, r: 8, t: 34, b: 78};
+      const svg = c.svg;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+      svg.setAttribute("aria-label", "Accuracy of Gemini 3.8 Flash from the video, through SpatialClaw and from the VideoCoS scene, with the API cost of one query");
+      if (!g) { g = {axis: svgEl("g", {class: "axis"}, svg), marks: svgEl("g", null, svg), labels: svgEl("g", {class: "cacc"}, svg)}; }
+      g.axis.textContent = ""; g.labels.textContent = "";
+      const y = lin(0, 90, H - m.b, m.t);
+      [0, 20, 40, 60, 80].forEach(t => {
+        svgEl("line", {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? "grid" : "zero"}, g.axis);
+        svgEl("text", {x: m.l - 8, y: y(t) + 4, "text-anchor": "end"}, g.axis).textContent = t;
+      });
+      const gw = (W - m.l - m.r) / COST.sets.length, bw = wide ? Math.min(66, gw * .3) : Math.min(40, gw * .28), gap = wide ? Math.min(30, gw * .12) : Math.min(34, gw * .24);
+      COST.sets.forEach((set, i) => {
+        const cx = m.l + gw * (i + .5), keys = Object.keys(set.acc);
+        if (i && !wide) svgEl("line", {x1: m.l + gw * i, x2: m.l + gw * i, y1: m.t, y2: H - 4, class: "sep"}, g.axis);
+        svgEl("text", {x: cx, y: H - 22, "text-anchor": "middle", class: "cat"}, g.axis).textContent = wide ? set.label : set.short;
+        svgEl("text", {x: cx, y: H - 5, "text-anchor": "middle", class: "sub"}, g.axis).textContent = wide ? set.sub : set.subShort;
+        keys.forEach((k, j) => {
+          const s = costOf(k), v = set.acc[k], other = set.acc[keys[1 - j]];
+          const x0 = cx - (keys.length * bw + (keys.length - 1) * gap) / 2 + j * (bw + gap), mid = x0 + bw / 2, id = i + "-" + k;
+          let node = marks.get(id);
+          if (!node) {
+            node = svgEl("path", {class: "mark"}, g.marks); marks.set(id, node);
+            hoverable(node, () => ({title: `${set.label} · ${set.sub}`, rows: keys.map(q => ({color: css(costOf(q).color), value: set.acc[q].toFixed(1), label: `${costOf(q).label} · accuracy`}))
+              .concat([{color: "", value: "$" + s.per.toFixed(3), label: `${s.label} · API cost of one query` + (s.build ? `, after a ${usd(s.build)} build per scene` : "")}])}));
+          }
+          node.style.fill = css(s.color);
+          node.setAttribute("d", vbar(x0, bw, y(0), y(v)));
+          svgEl("text", {x: mid, y: y(v) - 7, "text-anchor": "middle"}, g.labels).textContent = v.toFixed(1);
+          if (s.ours) svgEl("text", {x: mid, y: y(v) - 24, "text-anchor": "middle", class: "delta " + (v >= other ? "pos" : "neg")}, g.labels).textContent = sgn(v - other);
+          svgEl("text", {x: mid, y: H - m.b + 18, "text-anchor": "middle", class: "bn" + (s.ours ? " strong" : "") + (wide ? "" : " sm")}, g.axis).textContent = wide ? s.label : (s.short || s.label);
+          svgEl("text", {x: mid, y: H - m.b + 34, "text-anchor": "middle", class: "sub"}, g.axis).textContent = "$" + s.per.toFixed(3) + (wide ? " / query" : "");
+        });
+      });
+      legendOf(c.legend, [costOf("video"), costOf("claw"), costOf("ours")].map(s => ({label: `${s.label} · ${rate(s)}`, color: css(s.color)})));
+    }
+    draw();
+    new ResizeObserver(() => { if (c.view === "chart") draw(); }).observe(c.chart);
+    document.addEventListener("vcos:theme", () => draw());
+    function table(el) {
+      const f = v => v.toFixed(1);
+      const rows = [costOf("video"), costOf("claw"), costOf("ours")].map(s => ({name: s.label, ours: s.ours, s}));
+      sortable(el, [
+        {key: "n", label: "Method", get: r => r.name},
+        {key: "a", label: "Full evaluation", num: true, get: r => COST.sets[0].acc[r.s.key], fmt: f},
+        {key: "c", label: "Cost comparison", num: true, get: r => COST.sets[1].acc[r.s.key], fmt: f},
+        {key: "p", label: "API $ / query", num: true, up: false, get: r => r.s.per, fmt: v => v.toFixed(3)}
+      ], rows, {nobest: true, foot: "Accuracy with Gemini 3.8 Flash answering in every row. Full evaluation: VSI-Bench-Debiased, 2,362 questions (Table 2). Cost comparison: the 90 questions of the three scenes used for the cost measurement (Section 4.5). VideoCoS also pays a $1.52 build per scene."});
+    }
+  }
+
+  window.VCOS_VIZ = {svgEl, h, lin, tw, setAttrs, vbar, hbar, spread, showTip, hideTip, hoverable, card, seg, legendOf, sortable, css, sgn, calm, goTo, READ, NVS, GCP, FP, COST, helpItems};
+  const make = {read: readChart, nvs: nvsChart, gcp: gcpChart, fp: fpChart, help: helpChart, rank: rankChart, readtask: readTaskChart, cost: costChart, costacc: costAccChart};
   document.querySelectorAll("[data-viz]").forEach(el => { const f = make[el.dataset.viz]; if (f) f(el); });
 })();
