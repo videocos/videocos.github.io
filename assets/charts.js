@@ -152,6 +152,15 @@
     node.addEventListener("pointerleave", off); node.addEventListener("blur", off);
   }
 
+  /* scroll to a block of the page; if it sits in a folded <details>, open that first */
+  function goTo(sel) {
+    const t = document.querySelector(sel);
+    if (!t) return;
+    for (let d = t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true;
+    t.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "start"});
+    t.classList.remove("hl-flash"); void t.offsetWidth; t.classList.add("hl-flash");
+  }
+
   /* ---------------- the card: controls, chart | table | paper ---------------- */
   function card(root, opts) {
     root.classList.add("vizcard");
@@ -178,6 +187,8 @@
       return b;
     });
     if (opts.note) h("p", "viz-note", root, opts.note);
+    const first = ["chart", "table", "paper"].indexOf(root.dataset.view);      /* data-view="table" opens on the table */
+    if (first > 0 && viewBtns[first]) Promise.resolve().then(() => viewBtns[first].click());
     return {root, ctrl, svg, legend, chart, table, get view() { return view; }};
   }
   function seg(parent, label, items, initial, onPick) {
@@ -230,7 +241,7 @@
         cols.forEach(c => {
           const v = c.get(r), td = h("td", c.num ? "num" : null, row);
           td.textContent = v == null ? "–" : c.fmt ? c.fmt(v) : v;
-          if (c.num && v != null && v === best[c.key] && !r.ref) td.classList.add("best");
+          if (c.num && !opts.nobest && v != null && v === best[c.key] && !r.ref) td.classList.add("best");
           if (opts.tone) { const t = opts.tone(r, c, v); if (t) td.classList.add(t); }
         });
       }
@@ -413,8 +424,19 @@
   }
 
   /* ---------------- chart 3: goal-conditioned planning (Table 4) ---------------- */
+  function gcpTable(el) {
+    const cols = [{key: "n", label: "Method", get: r => r.name}];
+    [["s", "Short"], ["l", "Long"], ["t", "Total"]].forEach(([k, n]) => {
+      cols.push({key: k + "T", label: `${n} T`, num: true, get: r => r[k][0], fmt: v => v.toFixed(1)});
+      cols.push({key: k + "P", label: `${n} P`, num: true, get: r => r[k][1], fmt: v => v.toFixed(1)});
+    });
+    cols.push({key: "f", label: "Final", num: true, get: r => r.f, fmt: v => v.toFixed(1)});
+    sortable(el, cols, GCP, {foot: "Click a column to sort. Final averages the per-video √(T·P)."});
+  }
+  let arrowN = 0;
   function gcpChart(root) {
     let split = "t";
+    const aid = "arrowhead-" + (++arrowN);
     const c = card(root, {paper: "assets/paper/tab4_gcp.png", paperAlt: "Table 4 of the paper",
       note: "Ego2Act. T is task completion and P is physical plausibility. Generators sit high on P; planning in the state reaches high T, and rendering the plan with MiniMax-H3 trades some of it for plausibility.",
       draw: d => draw(d), table: el => gcpTable(el)});
@@ -427,7 +449,7 @@
       svg.setAttribute("aria-label", "Task completion against physical plausibility on Ego2Act");
       if (!g) {
         g = {axis: svgEl("g", {class: "axis"}, svg), arrow: svgEl("g", null, svg), dots: svgEl("g", null, svg), tags: svgEl("g", {class: "elabels"}, svg)};
-        const defs = svgEl("defs", null, svg), mk = svgEl("marker", {id: "arrowhead", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse"}, defs);
+        const defs = svgEl("defs", null, svg), mk = svgEl("marker", {id: aid, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse"}, defs);
         svgEl("path", {d: "M0,0L10,5L0,10z", class: "ahead"}, mk);
       }
       g.axis.textContent = ""; g.arrow.textContent = "";
@@ -444,14 +466,20 @@
       const yl = svgEl("text", {x: 14, y: (m.t + H - m.b) / 2, "text-anchor": "middle", class: "axt", transform: `rotate(-90 14 ${(m.t + H - m.b) / 2})`}, g.axis);
       yl.textContent = "physical plausibility P →";
       const a = GCP[6][split], b = GCP[7][split];
-      const ar = svgEl("path", {class: "arrowline", d: `M${x(a[0])},${y(a[1])}L${x(b[0])},${y(b[1])}`, "marker-end": "url(#arrowhead)"}, g.arrow);
+      const ar = svgEl("path", {class: "arrowline", d: `M${x(a[0])},${y(a[1])}L${x(b[0])},${y(b[1])}`, "marker-end": `url(#${aid})`}, g.arrow);
       const dx = x(b[0]) - x(a[0]), dy = y(b[1]) - y(a[1]), L = Math.hypot(dx, dy) || 1;
       ar.setAttribute("d", `M${x(a[0]) + dx / L * 10},${y(a[1]) + dy / L * 10}L${x(b[0]) - dx / L * 11},${y(b[1]) - dy / L * 11}`);
       if (anim && !calm) { ar.style.strokeDasharray = L; ar.style.strokeDashoffset = L; requestAnimationFrame(() => setTimeout(() => { ar.style.transition = "stroke-dashoffset .6s ease .45s"; ar.style.strokeDashoffset = 0; }, 20)); }
       const at = svgEl("text", {x: (x(a[0]) + x(b[0])) / 2 + 10, y: (y(a[1]) + y(b[1])) / 2, class: "callout"}, g.arrow);
       at.textContent = "render the plan with MiniMax-H3";
-      const over = +at.getAttribute("x") + at.getComputedTextLength() - (W - 6);
-      if (over > 0) at.setAttribute("x", Math.max(4, +at.getAttribute("x") - over));          /* on a narrow chart, slide it back inside */
+      const ax0 = +at.getAttribute("x"), tiny = W < 420;
+      if (tiny) at.remove();                                                                /* no room on a phone: the legend and the note carry it */
+      else if (ax0 + at.getComputedTextLength() > W - 6) {                                       /* on a narrow chart, break it in two beside the arrow */
+        at.textContent = "";
+        ["render the plan", "with MiniMax-H3"].forEach((t, k) => { svgEl("tspan", {x: ax0, dy: k ? 15 : -7}, at).textContent = t; });
+        const over = ax0 + Math.max(...[...at.children].map(t => t.getComputedTextLength())) - (W - 6);
+        if (over > 0) [...at.children].forEach(t => t.setAttribute("x", Math.max(4, ax0 - over)));
+      }
       const tagList = [];
       GCP.forEach(r => {
         let d = dots.get(r.name);
@@ -473,7 +501,7 @@
       spread(tagList, 15, m.t + 6, H - m.b - 4).forEach(t => {
         const right = t.x < W - 210;
         const el = svgEl("text", {x: t.x + (right ? 12 : -12), y: t.y + 4, "text-anchor": right ? "start" : "end", class: t.r.ours ? "strong" : ""}, g.tags);
-        el.textContent = t.r.name.replace("VideoCoS · ", "VideoCoS · ");
+        el.textContent = tiny ? t.r.name.replace("VideoCoS · ", "") : t.r.name;
         if (anim && !calm) { el.style.opacity = 0; setTimeout(() => { el.style.transition = "opacity .3s"; el.style.opacity = 1; }, 600); }
       });
       legendOf(c.legend, [{label: "Video generators", color: css("--s-video")}, {label: "VideoCoS · Blender", color: css("--brand")}, {label: "VideoCoS · Blender + MiniMax-H3", color: css("--ours2")}]);
@@ -481,59 +509,71 @@
     draw(false);
     new ResizeObserver(() => { if (c.view === "chart") draw(false); }).observe(c.chart);
     document.addEventListener("vcos:theme", () => draw(false));
-    function gcpTable(el) {
-      const cols = [{key: "n", label: "Method", get: r => r.name}];
-      [["s", "Short"], ["l", "Long"], ["t", "Total"]].forEach(([k, n]) => {
-        cols.push({key: k + "T", label: `${n} T`, num: true, get: r => r[k][0], fmt: v => v.toFixed(1)});
-        cols.push({key: k + "P", label: `${n} P`, num: true, get: r => r[k][1], fmt: v => v.toFixed(1)});
-      });
-      cols.push({key: "f", label: "Final", num: true, get: r => r.f, fmt: v => v.toFixed(1)});
-      sortable(el, cols, GCP, {foot: "Click a column to sort. Final averages the per-video √(T·P)."});
-    }
   }
 
-  /* ---------------- chart 4: future prediction (Table 5) ---------------- */
-  function fpChart(root) {
-    let metric = 3;
-    const c = card(root, {paper: "assets/paper/tab5_fp.png", paperAlt: "Table 5 of the paper",
-      note: "Physics-IQ. Rigid covers rolling, falling, colliding and magnet-driven motion; non-rigid covers deformation, fracture and liquids. Rows re-sort, best first, as you switch the metric.",
-      draw: d => draw(d), table: el => fpTable(el)});
-    seg(c.ctrl, "Metric", FP.metrics.map(q => ({key: q.key, label: q.short + (q.up ? " ↑" : " ↓"), title: q.label})), metric, k => { metric = k; draw(true); });
+  /* ---------------- ranked bars: every method on one metric (Tables 4 and 5) ---------------- */
+  function fpTable(el) {
+    const cols = [{key: "n", label: "Method", get: r => r.name}].concat(FP.metrics.map(q => ({key: "m" + q.key, label: q.short, num: true, up: q.up, get: r => r.v[q.key], fmt: v => v.toFixed(1)})));
+    sortable(el, cols, FP.rows, {foot: "Click a column to sort. Physics-IQ: higher is better; trajectory error (ADE): lower is better."});
+  }
+  const RANK = {
+    gcp: {rows: GCP, aria: "Goal-conditioned planning on Ego2Act", table: gcpTable,
+      metrics: {
+        T: {label: "Task completion T", short: "Task completion T", up: true, get: r => r.t[0]},
+        P: {label: "Physical plausibility P", short: "Physical plausibility P", up: true, get: r => r.t[1]},
+        F: {label: "Final (mean √TP)", short: "Final", up: true, get: r => r.f}},
+      tip: r => ({title: r.name, rows: [
+        {color: "", value: r.t[0].toFixed(1), label: "task completion T"},
+        {color: "", value: r.t[1].toFixed(1), label: "physical plausibility P"},
+        {color: "", value: r.f.toFixed(1), label: "Final (mean √TP)"}]})},
+    fp: {rows: FP.rows, aria: "Future prediction on Physics-IQ", table: fpTable,
+      metrics: Object.fromEntries(FP.metrics.map(q => [String(q.key), {label: q.label, short: q.short, up: q.up, get: r => r.v[q.key]}])),
+      tip: (r, metric) => ({title: r.name, rows: FP.metrics.map(q => ({color: String(q.key) === metric ? css("--brand") : "", value: r.v[q.key].toFixed(1), label: q.label + (q.up ? " ↑" : " ↓")}))})}
+  };
+  function rankBars(root, S, keys, o) {
+    let metric = o.initial || keys[0];
+    const c = card(root, {paper: o.paper, paperAlt: o.paperAlt, note: o.note, draw: d => draw(d), table: el => S.table(el)});
+    if (o.title) h("h3", "f1-title", c.ctrl, o.title);
+    if (keys.length > 1) seg(c.ctrl, "Metric", keys.map(k => ({key: k, label: S.metrics[k].short + (S.metrics[k].up ? " ↑" : " ↓"), title: S.metrics[k].label})), metric, k => { metric = k; draw(true); });
     let g; const rows = new Map();
     function draw(anim) {
-      const W = c.chart.clientWidth || 700, rowH = 44, m = {l: Math.min(250, W * .36), r: 60, t: 10, b: 30};
-      const H = m.t + m.b + rowH * FP.rows.length;
-      const svg = c.svg;
+      const W = c.chart.clientWidth || 700, narrow = W < 600, tiny = W < 420, rowH = 44;
+      const m = {l: narrow ? Math.min(178, W * .45) : Math.min(250, W * .36), r: narrow ? 48 : 60, t: 10, b: 42};
+      const H = m.t + m.b + rowH * S.rows.length, svg = c.svg, M = S.metrics[metric];
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
-      const M = FP.metrics[metric];
-      svg.setAttribute("aria-label", `Future prediction, ${M.label}`);
+      svg.setAttribute("aria-label", `${S.aria}, ${M.label}`);
       if (!g) { g = {axis: svgEl("g", {class: "axis"}, svg), rows: svgEl("g", null, svg)}; }
       g.axis.textContent = "";
-      const max = Math.max(...FP.rows.map(r => r.v[metric])) * 1.12;
+      const max = Math.max(...S.rows.map(M.get)) * 1.12;
       const x = lin(0, max, m.l, W - m.r);
-      const step = max > 30 ? 10 : 2;
+      const step = max > 30 ? (narrow ? 20 : 10) : (narrow ? 4 : 2);
       for (let t = 0; t <= max; t += step) {
         svgEl("line", {x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, class: t ? "grid" : "zero"}, g.axis);
         svgEl("text", {x: x(t), y: H - m.b + 18, "text-anchor": "middle"}, g.axis).textContent = t;
       }
       svgEl("text", {x: W - m.r, y: H - 2, "text-anchor": "end", class: "axt"}, g.axis).textContent = M.up ? "higher is better" : "lower is better";
-      const order = FP.rows.slice().sort((a, b) => M.up ? b.v[metric] - a.v[metric] : a.v[metric] - b.v[metric]);
+      const order = S.rows.slice().sort((a, b) => M.up ? M.get(b) - M.get(a) : M.get(a) - M.get(b));
       order.forEach((r, i) => {
         let n = rows.get(r.name);
         if (!n) {
           n = svgEl("g", {class: "frow" + (r.ours ? " ours" : "")}, g.rows); rows.set(r.name, n);
           n._hit = svgEl("rect", {fill: "transparent"}, n);
-          n._name = svgEl("text", {"text-anchor": "end", class: "rname"}, n); n._name.textContent = r.name;
+          n._name = svgEl("text", {"text-anchor": "end", class: "rname"}, n);
           n._bar = svgEl("path", {class: "mark"}, n);
           n._val = svgEl("text", {class: "rval"}, n);
           n._rank = svgEl("text", {"text-anchor": "end", class: "rrank"}, n);
-          hoverable(n, () => ({title: r.name, rows: FP.metrics.map(q => ({color: q.key === metric ? css("--brand") : "", value: r.v[q.key].toFixed(1), label: q.label + (q.up ? " ↑" : " ↓")}))}));
+          hoverable(n, () => S.tip(r, metric));
         }
         n._bar.style.fill = r.ours === 1 ? css("--brand") : r.ours === 2 ? css("--ours2") : css("--s-video");
         n._hit.setAttribute("x", 0); n._hit.setAttribute("width", W); n._hit.setAttribute("height", rowH);
-        n._name.setAttribute("x", m.l - 12); n._name.setAttribute("y", rowH / 2 + 5);
-        n._rank.setAttribute("x", 18); n._rank.setAttribute("y", rowH / 2 + 5); n._rank.textContent = i + 1;
-        const v = r.v[metric];
+        /* the name: on one line where it fits, else broken before "+ MiniMax-H3" */
+        const cut = narrow && r.name.includes(" + ") ? r.name.split(" + ") : [r.name];
+        const parts = cut.length > 1 ? [cut[0], "+ " + cut[1]] : cut;
+        n._name.textContent = "";
+        parts.forEach((t, k) => { svgEl("tspan", {x: m.l - 12, dy: k ? 15 : 0}, n._name).textContent = tiny ? t.replace("VideoCoS · ", "") : t; });
+        n._name.setAttribute("y", rowH / 2 + 5 - (parts.length - 1) * 7.5);
+        n._rank.setAttribute("x", 18); n._rank.setAttribute("y", rowH / 2 + 5); n._rank.textContent = tiny ? "" : i + 1;
+        const v = M.get(r);
         tw(n, {y: m.t + i * rowH}, (nd, q) => nd.setAttribute("transform", `translate(0,${q.y})`), anim ? 650 : 0);
         tw(n._bar, {x1: x(v)}, (nd, q) => nd.setAttribute("d", hbar(rowH * .24, rowH * .52, x(0), q.x1)), anim ? 650 : 0);
         n._val.textContent = v.toFixed(1);
@@ -544,9 +584,77 @@
     draw(false);
     new ResizeObserver(() => { if (c.view === "chart") draw(false); }).observe(c.chart);
     document.addEventListener("vcos:theme", () => draw(false));
-    function fpTable(el) {
-      const cols = [{key: "n", label: "Method", get: r => r.name}].concat(FP.metrics.map(q => ({key: "m" + q.key, label: q.short, num: true, up: q.up, get: r => r.v[q.key], fmt: v => v.toFixed(1)})));
-      sortable(el, cols, FP.rows, {foot: "Click a column to sort. Physics-IQ: higher is better; trajectory error (ADE): lower is better."});
+  }
+
+  /* chart 4: future prediction (Table 5), all five metrics */
+  function fpChart(root) {
+    rankBars(root, RANK.fp, FP.metrics.map(q => String(q.key)), {initial: "3", paper: "assets/paper/tab5_fp.png", paperAlt: "Table 5 of the paper",
+      note: "Physics-IQ. Rigid covers rolling, falling, colliding and magnet-driven motion; non-rigid covers deformation, fracture and liquids. Rows re-sort, best first, as you switch the metric."});
+  }
+  /* a focused ranking for one finding: <div data-viz="rank" data-set="gcp|fp" data-metrics="T" data-title data-note> */
+  function rankChart(root) {
+    const S = RANK[root.dataset.set];
+    if (!S) return;
+    const keys = (root.dataset.metrics || Object.keys(S.metrics)[0]).split(",").filter(k => S.metrics[k]);
+    rankBars(root, S, keys, {title: root.dataset.title, note: root.dataset.note});
+  }
+
+  /* ---------------- focused view: one read task, the three reasoners side by side (Table 2) ---------------- */
+  function readTaskChart(root) {
+    const ti = Math.max(0, READ.tasks.indexOf(root.dataset.task || "Viewpoint")), task = READ.tasks[ti];
+    const names = Object.keys(READ.reasoners);
+    const c = card(root, {note: root.dataset.note || "", draw: d => draw(d), table: el => table(el)});
+    h("h3", "f1-title", c.ctrl, root.dataset.title || `${task} accuracy, by reasoner`);
+    let g; const marks = new Map(), labels = new Map();
+    function draw(anim) {
+      const W = c.chart.clientWidth || 520, H = 300, m = {l: 36, r: 8, t: 26, b: 36};
+      const svg = c.svg;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+      svg.setAttribute("aria-label", `${task} accuracy of three reasoners, from the video and from codified scenes`);
+      if (!g) { g = {axis: svgEl("g", {class: "axis"}, svg), marks: svgEl("g", null, svg), labels: svgEl("g", {class: "vlabels big"}, svg)}; }
+      g.axis.textContent = "";
+      const y = lin(0, 90, H - m.b, m.t);
+      [0, 20, 40, 60, 80].forEach(t => {
+        svgEl("line", {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t ? "grid" : "zero"}, g.axis);
+        svgEl("text", {x: m.l - 8, y: y(t) + 4, "text-anchor": "end"}, g.axis).textContent = t;
+      });
+      const gw = (W - m.l - m.r) / names.length, bw = Math.min(34, gw * .7 / 3), gap = 3;
+      names.forEach((rn, i) => {
+        const R = READ.reasoners[rn];
+        svgEl("text", {x: m.l + gw * (i + .5), y: H - m.b + 21, "text-anchor": "middle", class: "cat"}, g.axis).textContent = W < 430 ? rn.split(" ")[0] : rn;
+        READ.series.forEach((s, j) => {
+          const key = i + "-" + s.key, v = R[s.key][ti];
+          let node = marks.get(key);
+          if (!node) {
+            node = svgEl("path", {class: "mark"}, g.marks); marks.set(key, node);
+            hoverable(node, () => ({title: `${rn} · ${task}`, rows: READ.series.map((q, qi) => ({
+              color: css(q.color), value: R[q.key][ti].toFixed(1) + (qi ? `  (${sgn(R[q.key][ti] - R.video[ti])})` : ""), label: q.label}))}));
+          }
+          node.style.fill = css(s.color);
+          const x = m.l + gw * (i + .5) - (3 * bw + 2 * gap) / 2 + j * (bw + gap);
+          tw(node, {x, w: bw, y0: y(0), y1: y(v)}, (nd, q) => nd.setAttribute("d", vbar(q.x, q.w, q.y0, q.y1)), anim ? 700 : 0);
+          if (s.key !== "ours") return;
+          /* one direct label per reasoner: what the VideoCoS scene changes against the video */
+          let lab = labels.get(key);
+          if (!lab) { lab = svgEl("text", {"text-anchor": "middle"}, g.labels); labels.set(key, lab); }
+          const d = v - R.video[ti];
+          lab.textContent = sgn(d); lab.setAttribute("class", d >= 0 ? "pos" : "neg");
+          setAttrs(lab, {x: x + bw / 2, y: y(v) - 7});
+        });
+      });
+      legendOf(c.legend, READ.series.map(s => ({label: s.label, color: css(s.color)})));
+    }
+    draw(false);
+    new ResizeObserver(() => { if (c.view === "chart") draw(false); }).observe(c.chart);
+    document.addEventListener("vcos:theme", () => draw(false));
+    function table(el) {
+      const f = v => v.toFixed(1);
+      const rows = names.map(rn => { const R = READ.reasoners[rn]; return {name: rn, video: R.video[ti], bvb: R.bvb[ti], ours: R.ours[ti]}; });
+      sortable(el, [{key: "n", label: "Reasoner", get: r => r.name}, {key: "v", label: "Video", num: true, get: r => r.video, fmt: f},
+        {key: "b", label: "Code · BVB", num: true, get: r => r.bvb, fmt: f}, {key: "o", label: "Code · VideoCoS", num: true, get: r => r.ours, fmt: f},
+        {key: "d", label: "VideoCoS vs. video", num: true, get: r => +(r.ours - r.video).toFixed(1), fmt: sgn}],
+        rows, {nobest: true, tone: (r, col, v) => col.key === "d" ? (v > 0 ? "up" : v < 0 ? "down" : null) : null,
+          foot: `${task} questions of VSI-Bench-Debiased. All four read tasks are in the full results.`});
     }
   }
 
@@ -556,15 +664,15 @@
     const r = READ.reasoners[reasoner];
     const axes = ["Counting", "Geometry", "Viewpoint", "History"];
     const read = READ.tasks.slice(0, 4).map((t, i) => ({fam: "read", group: "Read · querying", axis: axes[i], task: t + " querying", a: r.video[i], b: r.ours[i], up: true,
-      from: `${reasoner} on video`, to: `${reasoner} on the VideoCoS scene`, unit: " acc.", go: "#res-read"}));
+      from: `${reasoner} on video`, to: `${reasoner} on the VideoCoS scene`, unit: " acc.", go: ["#f3-tolerance", "#f3-tolerance", "#f1-view", "#f2-compound"][i]}));
     const bestPsnr = Math.max(...NVS.series.slice(0, 3).map(s => s.psnr[0])), bestMiou = Math.max(...NVS.series.slice(0, 3).map(s => s.miou[0]));
     return read.concat([
-      {fam: "write", group: "Write · novel view", axis: "Image quality", task: "Novel view · image quality", a: bestPsnr, b: NVS.series[3].psnr[0], up: true, from: "best diffusion NVS model (42°)", to: "VideoCoS · Blender", dec: 2, unit: " dB PSNR", go: "#res-nvs"},
-      {fam: "write", group: "Write · novel view", axis: "Object placement", task: "Novel view · object placement", a: bestMiou, b: NVS.series[3].miou[0], up: true, from: "best diffusion NVS model (42°)", to: "VideoCoS · Blender", dec: 3, unit: " mIoU", go: "#res-nvs"},
-      {fam: "write", group: "Write · planning", axis: "Goal completion", task: "Planning · goal completion", a: GCP[5].t[0], b: GCP[7].t[0], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " T", go: "#res-gcp"},
-      {fam: "write", group: "Write · planning", axis: "Physical realism", task: "Planning · physical realism", a: GCP[5].t[1], b: GCP[7].t[1], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " P", go: "#res-gcp"},
-      {fam: "write", group: "Write · prediction", axis: "Physical understanding", task: "Prediction · physical understanding", a: FP.rows[3].v[0], b: FP.rows[5].v[0], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " Physics-IQ", go: "#res-fp"},
-      {fam: "write", group: "Write · prediction", axis: "Trajectory accuracy", task: "Prediction · trajectory accuracy", a: FP.rows[3].v[3], b: FP.rows[5].v[3], up: false, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " ADE (lower is better)", go: "#res-fp"}
+      {fam: "write", group: "Write · novel view", axis: "Image quality", task: "Novel view · image quality", a: bestPsnr, b: NVS.series[3].psnr[0], up: true, from: "best diffusion NVS model (42°)", to: "VideoCoS · Blender", dec: 2, unit: " dB PSNR", go: "#f1-view"},
+      {fam: "write", group: "Write · novel view", axis: "Object placement", task: "Novel view · object placement", a: bestMiou, b: NVS.series[3].miou[0], up: true, from: "best diffusion NVS model (42°)", to: "VideoCoS · Blender", dec: 3, unit: " mIoU", go: "#f1-view"},
+      {fam: "write", group: "Write · planning", axis: "Goal completion", task: "Planning · goal completion", a: GCP[5].t[0], b: GCP[7].t[0], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " T", go: "#hybrid"},
+      {fam: "write", group: "Write · planning", axis: "Physical realism", task: "Planning · physical realism", a: GCP[5].t[1], b: GCP[7].t[1], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " P", go: "#hybrid"},
+      {fam: "write", group: "Write · prediction", axis: "Physical understanding", task: "Prediction · physical understanding", a: FP.rows[3].v[0], b: FP.rows[5].v[0], up: true, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " Physics-IQ", go: "#hybrid"},
+      {fam: "write", group: "Write · prediction", axis: "Trajectory accuracy", task: "Prediction · trajectory accuracy", a: FP.rows[3].v[3], b: FP.rows[5].v[3], up: false, from: "MiniMax-H3 alone", to: "VideoCoS plan + MiniMax-H3", unit: " ADE (lower is better)", go: "#hybrid"}
     ]).map(d => Object.assign(d, {pct: rel(d.a, d.b, d.up), ratio: d.up === false ? d.a / d.b : d.b / d.a}));
   }
 
@@ -608,7 +716,7 @@
           n._val = svgEl("text", {class: "rval"}, n);
           hoverable(n, () => { const q = items()[i]; const f = v => v.toFixed(q.dec || 1);
             return {title: q.task, rows: [{color: css("--s-video"), value: f(q.a) + q.unit, label: q.from}, {color: css("--brand"), value: f(q.b) + q.unit, label: q.to}, {color: "", value: (q.pct > 0 ? "+" : "") + q.pct.toFixed(1) + "%", label: "relative change"}]}; });
-          n.addEventListener("click", () => { const t = document.querySelector(items()[i].go); if (t) t.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "start"}); });
+          n.addEventListener("click", () => goTo(items()[i].go));
         }
         n.setAttribute("transform", `translate(0,${yy})`);
         n._hit.setAttribute("width", W);
@@ -628,7 +736,7 @@
     document.addEventListener("vcos:theme", () => draw(false));
   }
 
-  window.VCOS_VIZ = {svgEl, h, lin, tw, setAttrs, vbar, hbar, spread, showTip, hideTip, hoverable, card, seg, legendOf, sortable, css, sgn, calm, READ, NVS, GCP, FP, helpItems};
-  const make = {read: readChart, nvs: nvsChart, gcp: gcpChart, fp: fpChart, help: helpChart};
+  window.VCOS_VIZ = {svgEl, h, lin, tw, setAttrs, vbar, hbar, spread, showTip, hideTip, hoverable, card, seg, legendOf, sortable, css, sgn, calm, goTo, READ, NVS, GCP, FP, helpItems};
+  const make = {read: readChart, nvs: nvsChart, gcp: gcpChart, fp: fpChart, help: helpChart, rank: rankChart, readtask: readTaskChart};
   document.querySelectorAll("[data-viz]").forEach(el => { const f = make[el.dataset.viz]; if (f) f(el); });
 })();

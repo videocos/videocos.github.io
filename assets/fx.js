@@ -10,14 +10,14 @@
 
   /* ---------- theme ---------- */
   const themeBtn = $("#theme");
-  const saved = localStorage.getItem("vcos-theme");
+  let saved = null; try { saved = localStorage.getItem("vcos-theme"); } catch (e) {}
   if (saved) document.documentElement.dataset.theme = saved;
   const isDark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   const paintThemeBtn = () => { if (themeBtn) { themeBtn.setAttribute("aria-pressed", String(isDark())); themeBtn.title = isDark() ? "Switch to light" : "Switch to dark"; } };
   paintThemeBtn();
   if (themeBtn) themeBtn.addEventListener("click", () => {
     const next = isDark() ? "light" : "dark";
-    document.documentElement.dataset.theme = next; localStorage.setItem("vcos-theme", next); paintThemeBtn();
+    document.documentElement.dataset.theme = next; try { localStorage.setItem("vcos-theme", next); } catch (e) {} paintThemeBtn();
     document.dispatchEvent(new Event("vcos:theme"));
   });
 
@@ -36,6 +36,16 @@
   }
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, {passive: true});
   onScroll();
+
+  /* ---------- links into a folded block (method detail, full results) open it first ---------- */
+  const unfold = t => { let hit = false; for (let d = t && t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) { if (!d.open) { d.open = true; hit = true; } } return hit; };
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || a.getAttribute("href").length < 2) return;
+    let t = null; try { t = $(a.getAttribute("href")); } catch (err) {}
+    if (t) unfold(t);
+  });
+  if (location.hash.length > 1) { let t = null; try { t = $(location.hash); } catch (err) {} if (t && unfold(t)) requestAnimationFrame(() => t.scrollIntoView({block: "start"})); }
 
   /* ---------- reveal on scroll ---------- */
   const rv = $$(".rv");

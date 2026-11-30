@@ -8,7 +8,7 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const hl = s => window.VCOS.hl(s);
-  const go = sel => { const t = $(sel); if (t) { t.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "start"}); t.classList.remove("hl-flash"); void t.offsetWidth; t.classList.add("hl-flash"); } };
+  const go = V.goTo;
   const zoom = (src, alt) => { const d = $("dialog.zoom"); if (!d || !d.showModal) { open(src); return; } const im = d.querySelector("img"); im.src = src; im.alt = alt || ""; d.showModal(); };
   function paperBtn(parent, src, label) {
     const b = h("button", "btn small paperbtn", parent, label || "Paper figure"); b.type = "button";
@@ -82,47 +82,50 @@
      Figure 1: latent vs. executable state, and the help/hurt radar
      ===================================================================== */
   (function fig1() {
-    const root = $("#fig1x");
-    if (!root) return;
-    root.classList.add("f1");
+    const root = $("#fig1x"), rootL = $("#fig1-state") || root, rootR = $("#fig1-radar") || root;
+    if (!rootL && !rootR) return;
+    if (root) root.classList.add("f1");
+    [rootL, rootR].forEach(r => { if (r && r !== root) r.classList.add("f1-solo"); });
     /* left: where the state lives */
-    const L = h("div", "f1-left vizcard", root);
-    const lh = h("div", "viz-head", L);
-    html("h3", "f1-title", lh, "Where does the state live?");
-    const dia = h("div", "f1-dia", L);
-    dia.innerHTML = `
-      <div class="f1-video"><div class="f1-film"><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0"></video><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0.34"></video><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0.67"></video></div><span>Raw video</span></div>
-      <div class="f1-arrow"><svg viewBox="0 0 40 14"><path d="M0 7h34M28 1l7 6-7 6"/></svg></div>
-      <div class="f1-mid">
-        <div class="f1-pane latent">
-          <div class="f1-ph"><b>(a) Latent-space state</b><span class="f1-tags bad">✕ Implicit · Entangled · Per-frame</span></div>
-          <div class="f1-latent"><div class="f1-feats"><i></i><i></i><i></i><i></i></div><div class="f1-model">Video-language model /<br>video diffusion model</div></div>
-          <div class="f1-outs"><span class="o-ans">Answer</span><em>or</em><span class="o-vid">Video</span></div>
-          <p class="f1-cap">The state stays inside the network’s features: it can’t be inspected, edited or kept between questions.</p>
-        </div>
-        <div class="f1-pane exec">
-          <div class="f1-ph"><b>(b) Executable world state <em>ours</em></b><span class="f1-tags good">✓ Explicit · Factorized · Persistent</span></div>
-          <div class="f1-exec">
-            <div class="f1-codify">Video<br>codification</div>
-            <div class="f1-blend"><svg viewBox="0 0 48 48"><path d="M24 4l18 10v20L24 44 6 34V14z"/><path d="M6 14l18 10 18-10M24 24v20"/></svg><span>scene.blend</span></div>
-            <div class="f1-files">
-              <button type="button" class="f1-file read" data-f="q"><b>query.py</b><code>measure_pair("chair", "table")</code><span class="f1-o">→ Answer</span></button>
-              <button type="button" class="f1-file write" data-f="g"><b>generate.py</b><code>set_pose(mug, shelf_top, frame=48)</code><span class="f1-o">→ Video</span></button>
-            </div>
+    if (rootL) {
+      const L = h("div", "f1-left vizcard", rootL);
+      const lh = h("div", "viz-head", L);
+      html("h3", "f1-title", lh, "Where does the state live?");
+      const dia = h("div", "f1-dia", L);
+      dia.innerHTML = `
+        <div class="f1-video"><div class="f1-film"><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0"></video><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0.34"></video><video muted loop playsinline preload="metadata" src="assets/compare/view_45663164.mp4" data-off="0.67"></video></div><span>Raw video</span></div>
+        <div class="f1-arrow"><svg viewBox="0 0 40 14"><path d="M0 7h34M28 1l7 6-7 6"/></svg></div>
+        <div class="f1-mid">
+          <div class="f1-pane latent">
+            <div class="f1-ph"><b>(a) Latent-space state</b><span class="f1-tags bad">✕ Implicit · Entangled · Per-frame</span></div>
+            <div class="f1-latent"><div class="f1-feats"><i></i><i></i><i></i><i></i></div><div class="f1-model">Video-language model /<br>video diffusion model</div></div>
+            <div class="f1-outs"><span class="o-ans">Answer</span><em>or</em><span class="o-vid">Video</span></div>
+            <p class="f1-cap">The state stays inside the network’s features: it can’t be inspected, edited or kept between questions.</p>
           </div>
-          <div class="f1-ws"><span>World state <i>s<sub>t</sub></i> = (𝓔, g<sub>t</sub>, c<sub>t</sub>)</span><em>Entities 𝓔 · chair, table…</em><em>Geometry g<sub>t</sub> · 3D pose, size…</em><em>Camera c<sub>t</sub> · pose, intrinsics…</em></div>
-        </div>
-      </div>`;
-    /* the raw video: one clip, three moments, like a film strip */
-    const vids = $$(".f1-film video", L);
-    vids.forEach(v => {
-      v.muted = true;
-      v.addEventListener("loadedmetadata", () => { try { v.currentTime = v.duration * +v.dataset.off; } catch (e) {} }, {once: true});
-    });
-    const playAll = on => vids.forEach(v => { if (on && !calm) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); });
-    if ("IntersectionObserver" in window) new IntersectionObserver(es => playAll(es[0].isIntersecting), {threshold: .2}).observe(L);
+          <div class="f1-pane exec">
+            <div class="f1-ph"><b>(b) Executable world state <em>ours</em></b><span class="f1-tags good">✓ Explicit · Factorized · Persistent</span></div>
+            <div class="f1-exec">
+              <div class="f1-codify">Video<br>codification</div>
+              <div class="f1-blend"><svg viewBox="0 0 48 48"><path d="M24 4l18 10v20L24 44 6 34V14z"/><path d="M6 14l18 10 18-10M24 24v20"/></svg><span>scene.blend</span></div>
+              <div class="f1-files">
+                <button type="button" class="f1-file read" data-f="q"><b>query.py</b><code>measure_pair("chair", "table")</code><span class="f1-o">→ Answer</span></button>
+                <button type="button" class="f1-file write" data-f="g"><b>generate.py</b><code>set_pose(mug, shelf_top, frame=48)</code><span class="f1-o">→ Video</span></button>
+              </div>
+            </div>
+            <div class="f1-ws"><span>World state <i>s<sub>t</sub></i> = (𝓔, g<sub>t</sub>, c<sub>t</sub>)</span><em>Entities 𝓔 · chair, table…</em><em>Geometry g<sub>t</sub> · 3D pose, size…</em><em>Camera c<sub>t</sub> · pose, intrinsics…</em></div>
+          </div>
+        </div>`;
+      /* the raw video: one clip, three moments, like a film strip */
+      const vids = $$(".f1-film video", L);
+      vids.forEach(v => {
+        v.muted = true;
+        v.addEventListener("loadedmetadata", () => { try { v.currentTime = v.duration * +v.dataset.off; } catch (e) {} }, {once: true});
+      });
+      const playAll = on => vids.forEach(v => { if (on && !calm) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); });
+      if ("IntersectionObserver" in window) new IntersectionObserver(es => playAll(es[0].isIntersecting), {threshold: .2}).observe(L);
+    }
     /* right: the radar */
-    const Rc = h("div", "f1-right vizcard", root);
+    const Rc = h("div", "f1-right vizcard", rootR || document.createDocumentFragment());
     const rh = h("div", "viz-head", Rc);
     html("h3", "f1-title", rh, "When does it help or hurt?");
     const reasoner = "Gemini 3.8 Flash";                 /* one backbone, as in the paper's figure */
@@ -324,6 +327,43 @@
       });
     });
     let toolTok = 0;
+  })();
+
+  /* =====================================================================
+     Hybrid: diffusion alone, the executable plan, and the plan rendered by diffusion (Tables 4 and 5)
+     ===================================================================== */
+  (function hybrid() {
+    const root = $("#hybrid-table");
+    if (!root) return;
+    const G = n => V.GCP.find(r => r.name === n), F = n => V.FP.rows.find(r => r.name === n);
+    const cols = [
+      {n: "MiniMax-H3", k: "alone", t: "Diffusion alone", d: "MiniMax-H3"},
+      {n: "VideoCoS · Blender", k: "state", t: "State alone", d: "VideoCoS · Blender"},
+      {n: "VideoCoS · Blender + MiniMax-H3", k: "hyb", t: "Hybrid", d: "Blender + MiniMax-H3"}];
+    const rows = [
+      {grp: "Planning · Ego2Act", lab: "Task completion T", up: true, get: n => G(n).t[0]},
+      {lab: "Physical plausibility P", up: true, get: n => G(n).t[1]},
+      {lab: "Final (mean √TP)", up: true, get: n => G(n).f},
+      {grp: "Prediction · Physics-IQ", lab: "Physics-IQ score", up: true, get: n => F(n).v[0]},
+      {lab: "Trajectory error, rigid", up: false, get: n => F(n).v[3]},
+      {lab: "Trajectory error, non-rigid", up: false, get: n => F(n).v[4]}];
+    const wrap = h("div", "tscroll", root), t = h("table", "dtable hyb", wrap);
+    const hr = h("tr", null, h("thead", null, t));
+    h("th", null, hr);
+    cols.forEach(c => { const th = html("th", "num hyb-" + c.k, hr, `<b>${c.t}</b><span>${c.d}</span>`); th.scope = "col"; });
+    const tb = h("tbody", null, t);
+    rows.forEach(r => {
+      if (r.grp) { const g = h("tr", "hyb-grp", tb); const td = h("td", null, g, r.grp); td.colSpan = 4; }
+      const tr = h("tr", null, tb), vals = cols.map(c => r.get(c.n)), best = r.up ? Math.max(...vals) : Math.min(...vals);
+      html("th", null, tr, `${r.lab} <i>${r.up ? "↑" : "↓"}</i>`).scope = "row";
+      cols.forEach((c, i) => {
+        const td = h("td", "num hyb-" + c.k + (vals[i] === best ? " best" : ""), tr); td.textContent = vals[i].toFixed(1);
+        if (c.k !== "hyb") return;
+        const d = +(vals[i] - vals[0]).toFixed(1), good = r.up ? d > 0 : d < 0;      /* the paper's green/red: the hybrid against MiniMax-H3 alone */
+        h("small", good ? "up" : "down", td, V.sgn(d));
+      });
+    });
+    h("p", "tfoot", root, "Tables 4 and 5 of the paper; ↑ higher is better, ↓ lower is better, bold is the best of the three. The small figure in the last column is the hybrid's change against MiniMax-H3 alone.");
   })();
 
   /* =====================================================================
@@ -544,12 +584,16 @@
       pSec._bars = [];
     }
     function all(anim) { drawHM(); drawDB(anim); drawK(); drawP(); }
+    /* a card can be placed on its own, where the page discusses it: <div data-f7="k"> takes the "Errors compound" card */
+    [["hm", hmSec], ["db", dbSec], ["k", kSec], ["p", pSec]].forEach(([k, sec]) => { const slot = $(`[data-f7="${k}"]`); if (slot) slot.appendChild(sec); });
+    const grid = $(".f7-grid", root); if (grid) { grid.dataset.n = grid.children.length; root.hidden = !grid.children.length; }
     all(false);
     if ("IntersectionObserver" in window) {
       new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); kSec._seen = true; (kSec._lines || []).forEach(p => p.style.strokeDashoffset = 0); } }, {threshold: .4}).observe(kSec);
       new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); pSec._seen = true; growP(); } }, {threshold: .4}).observe(pSec);
     } else { kSec._seen = pSec._seen = true; }
-    let rT = 0; new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => all(false), 60); }).observe(root);
+    let rT = 0; const ro = new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => all(false), 60); });
+    [hmBox, dbBox, kBox, pBox].forEach(b => ro.observe(b));
     document.addEventListener("vcos:theme", () => all(false));
   })();
 })();
